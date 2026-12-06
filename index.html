@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Tanks Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a math lab students work through
+   IDEA a pair of real tanks on a test bench, gauges, a clock and a logbook
+   PICTURE two tall tanks filling and draining with time, linked to table and graph
+   COLOUR white ground, deep water blue, tank 1 teal, tank 2 orange (the deck's own colours)
+   TYPE DM Sans throughout (matches the slides), weights for contrast
+   LAYOUT laptop: tanks left, table + graph right; phone: title, tanks, slider, table, graph, steps */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1420);--ink:light-dark(#0f172a,#e6edf5);--mute:light-dark(#475569,#9fb0c3);--line:light-dark(#d5dde6,#24364a);--panel:light-dark(#f3f7fb,#111e2e);--t1:light-dark(#0f766e,#2dd4bf);--t2:light-dark(#c2410c,#fb923c);--water:light-dark(#1d6fd6,#3b8cf0);--water2:light-dark(#0b3d91,#1b4fa8);--good:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171);--hi:light-dark(#fff4cc,#3a3112)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--t1);font-weight:700;font-size:14px;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:4px 0 8px;font-weight:800}
+h2{font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0 0 10px}
+.lede{color:var(--mute);max-width:62ch}
+.t1{color:var(--t1);font-weight:700}.t2{color:var(--t2);font-weight:700}
+.lab{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;margin-top:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig{position:relative;min-height:380px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.gfig{min-height:250px}
+.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.ro{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.ro small{display:block;color:var(--mute);font-size:13px}
+.ro b{font-size:clamp(22px,3vw,30px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ro.c1 b{color:var(--t1)}.ro.c2 b{color:var(--t2)}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+button{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--water)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+button.primary{background:var(--water);border-color:var(--water);color:#fff}
+input[type=range]{flex:1 1 220px;accent-color:var(--water);height:44px}
+.status{font-weight:700;min-height:1.5em;margin-top:8px}
+.side{display:grid;gap:16px;align-content:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:14px;color:var(--mute);font-weight:700}
+th:first-child,td:first-child{text-align:left}
+tr.now td{background:var(--hi)}
+.diff{display:none}.showdiff .diff{display:table-cell}
+.steps{display:grid;gap:18px;max-width:900px}
+.step{border:1px solid var(--line);border-radius:14px;padding:18px;border-left:6px solid var(--water)}
+.step h2 span{color:var(--water)}
+.q{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+input[type=text],input[type=number],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+input.n{width:7.5em}input.eq{width:11em}
+textarea{width:100%;min-height:80px;resize:vertical}
+select{font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input.ok,select.ok{border-color:var(--good)}input.no,select.no{border-color:var(--bad)}
+.fb{font-weight:700;margin:6px 0 0}.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}
+.hint{background:var(--panel);border-radius:10px;padding:10px 14px;margin-top:10px}
+.alg{font-size:18px;font-variant-numeric:tabular-nums}
+.alg .move{display:block;color:var(--mute);font-size:14px}
+.tankcard{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.readouts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ro{padding:6px 8px}th,td{padding:6px 5px;font-size:14px}.fig{min-height:320px}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="wrap">
+  <p class="kicker">Unit 4 · Lesson 9 · Activity 2</p>
+  <h1>Water Tanks</h1>
+  <p class="lede"><span class="t1">Tank 1</span> and <span class="t2">Tank 2</span> are connected to pipes. Drag the clock or press play to watch the water change, then work through the three questions below.</p>
+
+  <div class="lab">
+    <div class="panel">
+      <div class="fig" id="tankFig" aria-label="Two water tanks showing the amount of water at the chosen time" role="img"></div>
+      <div class="readouts">
+        <div class="ro"><small>Time</small><b id="roT">0 min</b></div>
+        <div class="ro c1"><small>Tank 1</small><b id="ro1">25 L</b></div>
+        <div class="ro c2"><small>Tank 2</small><b id="ro2">1000 L</b></div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="play" type="button">▶ Play</button>
+        <input type="range" id="time" min="0" max="30" step="0.5" value="0" aria-label="Time in minutes">
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <p class="status" id="status"></p>
+    </div>
+
+    <div class="side">
+      <div class="panel" id="tblPanel">
+        <h2>The table</h2>
+        <p class="lede" style="font-size:15px">Water in each tank every 5 minutes.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Time (min)</th><th class="t1">Tank 1 (L)</th><th class="t2">Tank 2 (L)</th><th class="diff">Tank 2 − Tank 1</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table></div>
+      </div>
+      <div class="panel">
+        <h2>The graph</h2>
+        <div class="fig gfig" id="graphFig" role="img" aria-label="Graph of water in each tank over time"></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap steps">
+
+  <section class="step" id="s1">
+    <h2><span>1.</span> What is happening in each tank?</h2>
+    <p>Use the table and the animation. Fill in what you notice, then check.</p>
+    <div class="tankcard">
+      <b class="t1">Tank 1</b>
+      <div class="q">is <select id="d1"><option value="">choose…</option><option>filling</option><option>draining</option></select>
+        It starts with <input class="n" type="number" id="a1" inputmode="decimal"> liters and changes by <input class="n" type="number" id="r1" inputmode="decimal"> liters every minute.</div>
+    </div>
+    <div class="tankcard">
+      <b class="t2">Tank 2</b>
+      <div class="q">is <select id="d2"><option value="">choose…</option><option>filling</option><option>draining</option></select>
+        It starts with <input class="n" type="number" id="a2" inputmode="decimal"> liters and changes by <input class="n" type="number" id="r2" inputmode="decimal"> liters every minute.</div>
+    </div>
+    <div class="q"><button type="button" id="c1">Check</button><button type="button" id="h1">Hint</button></div>
+    <p class="fb" id="f1"></p>
+    <div class="hint" id="hint1" hidden>Look at the first row (time 0) for the starting amounts. Then see how much each tank changes from one row to the next. That change happens over <b>5 minutes</b>, so divide by 5 to get the change per minute.</div>
+    <p style="margin-top:12px">Now describe it in your own words:</p>
+    <textarea id="desc" aria-label="Describe what is happening in each tank"></textarea>
+  </section>
+
+  <section class="step" id="s2">
+    <h2><span>2.</span> Estimate from the table</h2>
+    <p>When will the tanks have the same amount of water? Look for where Tank 1 catches up to Tank 2.</p>
+    <div class="q">About <input class="n" type="number" id="est" step="0.5" inputmode="decimal"> minutes <button type="button" id="c2">Check</button><button type="button" id="h2">Show the gap</button></div>
+    <p class="fb" id="f2"></p>
+    <div class="hint" id="hint2" hidden>A new column now shows <b>Tank 2 − Tank 1</b>. When the gap reaches 0, the tanks are equal. Between which two times does the gap switch from positive to negative?</div>
+  </section>
+
+  <section class="step" id="s3">
+    <h2><span>3.</span> Use the expressions to find the exact time</h2>
+    <p>The water in each tank after <b>t</b> minutes: <span class="t1">Tank 1 = 30t + 25</span> and <span class="t2">Tank 2 = −20t + 1000</span>.</p>
+    <p><b>Write the equation:</b> the tanks are equal when the two expressions are equal.</p>
+    <div class="q alg"><input class="eq" type="text" id="eqL" placeholder="Tank 1" autocomplete="off"> = <input class="eq" type="text" id="eqR" placeholder="Tank 2" autocomplete="off"> <button type="button" id="c3">Check</button></div>
+    <p class="fb" id="f3"></p>
+
+    <div id="solve" hidden>
+      <p style="margin-top:14px"><b>Solve it step by step.</b></p>
+      <div class="q alg"><span><span class="move">Add 20t to both sides</span><input class="n" type="number" id="sA" inputmode="decimal">t + 25 = 1000</span></div>
+      <div class="q alg"><span><span class="move">Subtract 25 from both sides</span>50t = <input class="n" type="number" id="sB" inputmode="decimal"></span></div>
+      <div class="q alg"><span><span class="move">Divide both sides by 50</span>t = <input class="n" type="number" id="sC" step="0.1" inputmode="decimal"></span></div>
+      <div class="q alg"><span><span class="move">Check: put your t into both expressions. How much water is in each tank?</span><input class="n" type="number" id="sD" inputmode="decimal"> liters</span></div>
+      <div class="q"><button type="button" id="c4">Check my work</button><button type="button" id="h4">Hint</button></div>
+      <p class="fb" id="f4"></p>
+      <div class="hint" id="hint4" hidden>30t + 20t = 50t. Then 1000 − 25 = 975. Then 975 ÷ 50. For the check, work out 30 × t + 25 and −20 × t + 1000. They should match.</div>
+    </div>
+  </section>
+
+  <footer>The table values come from the expressions on slide 2 (30t + 25 and −20t + 1000), recorded every 5 minutes.</footer>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const v1=t=>30*t+25, v2=t=>-20*t+1000, TMAX=30, MEET=19.5;
+let t=0, playing=false, solved=false, last=0, raf=0;
+const fmt=n=>(Math.round(n*10)/10).toLocaleString();
+
+// table
+const times=[0,5,10,15,20,25,30];
+$('tbody').innerHTML=times.map(x=>`<tr data-t="${x}"><td>${x}</td><td>${v1(x)}</td><td>${v2(x)}</td><td class="diff">${v2(x)-v1(x)}</td></tr>`).join('');
+
+// tanks
+const tf=$('tankFig');
+function drawTanks(){
+  const W=tf.clientWidth,H=tf.clientHeight;
+  const top=46,bot=H-30,tw=Math.min(W*0.26,170),cx=[W*0.3,W*0.72],hh=bot-top;
+  const y=v=>bot-Math.max(0,Math.min(1000,v))/1000*hh;
+  const vals=[v1(t),v2(t)],cols=['var(--t1)','var(--t2)'];
+  let s=`<defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water)"/><stop offset="1" stop-color="var(--water2)"/></linearGradient><pattern id="st" width="6" height="14" patternUnits="userSpaceOnUse"><rect width="3" height="9" fill="var(--water)"/></pattern></defs>`;
+  cx.forEach((c,i)=>{
+    const x=c-tw/2,wy=y(vals[i]);
+    // scale ticks
+    for(let k=0;k<=1000;k+=250){const ty=y(k);s+=`<line x1="${x-6}" x2="${x}" y1="${ty}" y2="${ty}" stroke="var(--mute)"/>`;if(k%500===0)s+=`<text x="${x-10}" y="${ty+4}" text-anchor="end" font-size="13" fill="var(--mute)">${k}</text>`}
+    s+=`<rect x="${x}" y="${wy}" width="${tw}" height="${bot-wy}" fill="url(#wg)"/>`;
+    s+=`<rect x="${x+tw*0.12}" y="${wy+6}" width="${tw*0.08}" height="${Math.max(0,bot-wy-12)}" fill="#fff" opacity=".18"/>`;
+    s+=`<rect x="${x}" y="${top}" width="${tw}" height="${hh}" rx="6" fill="none" stroke="${cols[i]}" stroke-width="4"/>`;
+    s+=`<text x="${c}" y="${bot+22}" text-anchor="middle" font-size="15" font-weight="700" fill="${cols[i]}">Tank ${i+1}</text>`;
+  });
+  // inlet pipe tank 1
+  const x1=cx[0]-tw/2, sx=cx[0]-tw*0.15;
+  s+=`<path d="M${x1-30} ${top-26} H${sx+6} V${top-10}" fill="none" stroke="var(--mute)" stroke-width="10" stroke-linejoin="round"/>`;
+  s+=`<rect x="${sx}" y="${top-6}" width="12" height="${y(v1(t))-top+6}" fill="url(#st)" opacity=".85"><animate attributeName="y" from="${top-20}" to="${top-6}" dur=".4s" repeatCount="indefinite"/></rect>`;
+  s+=`<text x="${x1-30}" y="${top-36}" font-size="13" fill="var(--mute)">in: +30 L/min</text>`;
+  // drain tank 2
+  const x2=cx[1]+tw/2;
+  s+=`<path d="M${x2} ${bot-12} H${x2+26} V${bot-2}" fill="none" stroke="var(--mute)" stroke-width="10" stroke-linejoin="round"/>`;
+  if(v2(t)>0)s+=`<rect x="${x2+20}" y="${bot+2}" width="12" height="20" fill="url(#st)" opacity=".85"/>`;
+  s+=`<text x="${x2+4}" y="${top-12}" font-size="13" fill="var(--mute)" text-anchor="end">out: −20 L/min</text>`;
+  // equal line
+  if(Math.abs(v1(t)-v2(t))<20){const ey=y(v1(t));s+=`<line x1="${cx[0]-tw/2-8}" x2="${cx[1]+tw/2+8}" y1="${ey}" y2="${ey}" stroke="var(--good)" stroke-width="3" stroke-dasharray="8 6"/><text x="${(cx[0]+cx[1])/2}" y="${ey-8}" text-anchor="middle" font-size="15" font-weight="800" fill="var(--good)" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">Equal!</text>`}
+  tf.innerHTML=`<svg>${s}</svg>`;
+}
+const tro=new ResizeObserver(drawTanks);tro.observe(tf);
+
+// graph
+const gf=$('graphFig');
+function drawGraph(){
+  const W=gf.clientWidth,H=gf.clientHeight,m={l:48,r:14,t:12,b:34};
+  const X=x=>m.l+x/TMAX*(W-m.l-m.r),Y=v=>H-m.b-v/1000*(H-m.t-m.b);
+  let s='';
+  for(let k=0;k<=1000;k+=250)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(k)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${k}</text>`;
+  const step=W<420?10:5;
+  for(let k=0;k<=TMAX;k+=step)s+=`<text x="${X(k)}" y="${H-m.b+18}" text-anchor="middle" font-size="13" fill="var(--mute)">${k}</text>`;
+  s+=`<text x="${W-m.r}" y="${H-2}" text-anchor="end" font-size="13" fill="var(--mute)">minutes</text>`;
+  s+=`<line x1="${X(0)}" y1="${Y(v1(0))}" x2="${X(TMAX)}" y2="${Y(v1(TMAX))}" stroke="var(--t1)" stroke-width="3"/>`;
+  s+=`<line x1="${X(0)}" y1="${Y(v2(0))}" x2="${X(TMAX)}" y2="${Y(v2(TMAX))}" stroke="var(--t2)" stroke-width="3"/>`;
+  times.forEach(x=>{s+=`<circle cx="${X(x)}" cy="${Y(v1(x))}" r="4" fill="var(--t1)"/><circle cx="${X(x)}" cy="${Y(v2(x))}" r="4" fill="var(--t2)"/>`});
+  s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;
+  s+=`<circle cx="${X(t)}" cy="${Y(v1(t))}" r="7" fill="var(--panel)" stroke="var(--t1)" stroke-width="3"/><circle cx="${X(t)}" cy="${Y(v2(t))}" r="7" fill="var(--panel)" stroke="var(--t2)" stroke-width="3"/>`;
+  if(solved){const px=X(MEET),py=Y(610);s+=`<circle cx="${px}" cy="${py}" r="8" fill="var(--good)"/><text x="${px-12}" y="${py+26}" text-anchor="end" font-size="14" font-weight="700" fill="var(--good)" style="paint-order:stroke;stroke:var(--panel);stroke-width:4px">(19.5, 610)</text>`}
+  s+=`<text x="${X(TMAX)-4}" y="${Y(v1(TMAX))+18}" text-anchor="end" font-size="13" font-weight="700" fill="var(--t1)">Tank 1</text>`;
+  s+=`<text x="${X(TMAX)-4}" y="${Y(v2(TMAX))-8}" text-anchor="end" font-size="13" font-weight="700" fill="var(--t2)">Tank 2</text>`;
+  s=s.replace(/<text /g,'<text style="paint-order:stroke;stroke:var(--panel);stroke-width:4px" ');
+  gf.innerHTML=`<svg>${s}</svg>`;
+}
+const gro=new ResizeObserver(drawGraph);gro.observe(gf);
+
+function update(){
+  $('time').value=t;
+  $('roT').textContent=fmt(t)+' min';
+  $('ro1').textContent=fmt(v1(t))+' L';
+  $('ro2').textContent=fmt(v2(t))+' L';
+  const d=v2(t)-v1(t);
+  $('status').textContent=Math.abs(d)<0.01?'Both tanks hold the same amount of water.':d>0?`Tank 2 has ${fmt(d)} L more than Tank 1.`:`Tank 1 has ${fmt(-d)} L more than Tank 2.`;
+  $('status').style.color=Math.abs(d)<0.01?'var(--good)':'';
+  document.querySelectorAll('#tbody tr').forEach(r=>r.classList.toggle('now',+r.dataset.t===t));
+  drawTanks();drawGraph();
+}
+function frame(ts){
+  if(!playing)return;
+  if(last)t=Math.min(TMAX,t+(ts-last)/1000*3);
+  last=ts;
+  if(t>=TMAX){t=TMAX;stop()}
+  update();
+  if(playing)raf=requestAnimationFrame(frame);
+}
+function stop(){playing=false;last=0;$('play').textContent='▶ Play';cancelAnimationFrame(raf)}
+$('play').onclick=()=>{if(playing)return stop();if(t>=TMAX)t=0;playing=true;$('play').textContent='❚❚ Pause';raf=requestAnimationFrame(frame)};
+$('time').oninput=e=>{stop();t=+e.target.value;update()};
+$('reset').onclick=()=>{stop();t=0;update()};
+
+// helpers
+const num=id=>parseFloat($(id).value);
+function mark(id,ok){$(id).classList.toggle('ok',ok);$(id).classList.toggle('no',!ok)}
+function say(id,ok,msg){const f=$(id);f.textContent=msg;f.className='fb '+(ok?'ok':'no')}
+const tog=id=>{$(id).hidden=!$(id).hidden};
+
+// step 1
+$('h1').onclick=()=>tog('hint1');
+$('c1').onclick=()=>{
+  const checks=[['d1',$('d1').value==='filling'],['a1',num('a1')===25],['r1',Math.abs(num('r1'))===30],['d2',$('d2').value==='draining'],['a2',num('a2')===1000],['r2',Math.abs(num('r2'))===20]];
+  checks.forEach(([id,ok])=>mark(id,ok));
+  const n=checks.filter(c=>c[1]).length;
+  say('f1',n===6,n===6?'All correct. Tank 1 gains 150 L every 5 minutes (30 L/min). Tank 2 loses 100 L every 5 minutes (20 L/min).':`${n} of 6 correct. Fix the boxes outlined in red.`);
+};
+
+// step 2
+$('h2').onclick=()=>{$('tblPanel').classList.add('showdiff');$('hint2').hidden=false};
+$('c2').onclick=()=>{
+  const e=num('est');
+  if(isNaN(e))return say('f2',false,'Type a number of minutes first.');
+  const ok=e>15&&e<=20;mark('est',ok);
+  say('f2',ok,ok?`Good estimate. At 15 minutes Tank 2 still has more (700 vs 475). At 20 minutes Tank 1 has passed it (625 vs 600). So they meet between 15 and 20, very close to 20.`:e<=15?'Too early. At 15 minutes Tank 2 still has 225 L more than Tank 1. Try a later time.':'Too late. By 20 minutes Tank 1 already has more water than Tank 2. Try an earlier time.');
+  t=Math.round(Math.max(0,Math.min(TMAX,e))*2)/2;stop();update();
+};
+
+// step 3
+const norm=s=>s.toLowerCase().replace(/\s+/g,'').replace(/[−–]/g,'-').replace(/\*/g,'');
+const isA=s=>['30t+25','25+30t'].includes(norm(s));
+const isB=s=>['-20t+1000','1000-20t'].includes(norm(s));
+$('c3').onclick=()=>{
+  const L=$('eqL').value,R=$('eqR').value;
+  const ok=(isA(L)&&isB(R))||(isB(L)&&isA(R));
+  mark('eqL',isA(L)||isB(L));mark('eqR',isA(R)||isB(R));
+  say('f3',ok,ok?'Yes: 30t + 25 = −20t + 1000. Now solve it.':'Not quite. Put the Tank 1 expression on one side and the Tank 2 expression on the other.');
+  if(ok)$('solve').hidden=false;
+};
+$('h4').onclick=()=>tog('hint4');
+$('c4').onclick=()=>{
+  const c=[['sA',num('sA')===50],['sB',num('sB')===975],['sC',num('sC')===19.5],['sD',num('sD')===610]];
+  c.forEach(([id,ok])=>mark(id,ok));
+  const all=c.every(x=>x[1]);
+  if(all){solved=true;stop();t=MEET;update();say('f4',true,'Solved: t = 19.5 minutes. Both tanks hold 610 liters. Look at the tanks and the graph: the lines cross right there.');}
+  else say('f4',false,`${c.filter(x=>x[1]).length} of 4 correct. Fix the boxes outlined in red.`);
+};
+
+update();
+}
+</script>
+
+</body>
+</html>
